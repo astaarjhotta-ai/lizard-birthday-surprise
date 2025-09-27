@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interactive 3D Birthday Surprise 🎉</title>
+<style>
+  body { margin:0; overflow:hidden; font-family:sans-serif; background: #000; cursor: pointer; }
+  #overlayText {
+    position: absolute; 
+    width: 100%; 
+    text-align: center; 
+    color: #fff; 
+    font-size: 2em; 
+    top: 30%;
+    opacity: 0; 
+    transition: opacity 1s;
+    pointer-events: none;
+  }
+  #finalMessage {
+    position:absolute; 
+    top:50%; 
+    width:100%; 
+    text-align:center; 
+    color:#fff; 
+    font-size:1.8em; 
+    opacity:0;
+    line-height: 1.6em;
+  }
+</style>
+</head>
+<body>
+
+<div id="overlayText">Happy Birthday, Aashii! ❤️</div>
+<div id="finalMessage"></div>
+
+<audio id="music" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" autoplay loop></audio>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+
+<script>
+// === Scene Setup ===
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0,5,10);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Lights
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+const pointLight = new THREE.PointLight(0xffffff,1);
+pointLight.position.set(0,10,10);
+scene.add(pointLight);
+
+// === Stars ===
+let stars;
+function createStars(){
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 500;
+  const starVertices = [];
+  for(let i=0;i<starCount;i++){
+    starVertices.push((Math.random()-0.5)*50);
+    starVertices.push((Math.random()-0.5)*50);
+    starVertices.push((Math.random()-0.5)*50);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVertices,3));
+  const starMaterial = new THREE.PointsMaterial({color:0xffffaa, size:0.2});
+  stars = new THREE.Points(starGeo, starMaterial);
+  scene.add(stars);
+}
+
+// === Cake ===
+const cakeGroup = new THREE.Group();
+let cakeCut = false;
+const cakeMaterial = new THREE.MeshStandardMaterial({color:0xff69b4});
+const cakeGeometry = new THREE.CylinderGeometry(2,2,1,32);
+const cake = new THREE.Mesh(cakeGeometry,cakeMaterial);
+cakeGroup.add(cake);
+cakeGroup.position.y = 0;
+scene.add(cakeGroup);
+
+// Candles & flames
+const candleMaterial = new THREE.MeshStandardMaterial({color:0xffff00});
+const flameMaterial = new THREE.MeshBasicMaterial({color:0xffaa00});
+const candles = [];
+for(let i=-1;i<=1;i+=1){
+  const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.6,8), candleMaterial);
+  candle.position.set(i,0.8,0);
+  cakeGroup.add(candle);
+  const flame = new THREE.Mesh(new THREE.SphereGeometry(0.15,8,8), flameMaterial);
+  flame.position.set(i,1.1,0);
+  cakeGroup.add(flame);
+  candles.push(flame);
+}
+
+// === Fireworks particles ===
+let fireworkParticles = [];
+function createFirework(){
+  for(let i=0;i<50;i++){
+    const particle = new THREE.Mesh(new THREE.SphereGeometry(0.05,6,6),
+      new THREE.MeshBasicMaterial({color: Math.random()*0xffffff}));
+    particle.position.set( (Math.random()-0.5)*4,1, (Math.random()-0.5)*4 );
+    particle.velocity = new THREE.Vector3(
+      (Math.random()-0.5)*0.5,
+      Math.random()*0.5,
+      (Math.random()-0.5)*0.5
+    );
+    fireworkParticles.push(particle);
+    scene.add(particle);
+  }
+}
+
+// === Cake Cut Function ===
+function cutCake(){
+  if(cakeCut) return;
+  cakeCut = true;
+  const left = new THREE.Mesh(new THREE.CylinderGeometry(1,2,1,32,1,false,Math.PI,Math.PI), cakeMaterial);
+  left.position.x = -1;
+  left.position.y = 0;
+  const right = new THREE.Mesh(new THREE.CylinderGeometry(1,2,1,32,1,false,0,Math.PI), cakeMaterial);
+  right.position.x = 1;
+  right.position.y = 0;
+  scene.remove(cake);
+  cakeGroup.add(left);
+  cakeGroup.add(right);
+}
+
+// === Animation Loop ===
+function animate(){
+  requestAnimationFrame(animate);
+  candles.forEach(f=> f.scale.y = 0.8 + Math.random()*0.4 );
+  cakeGroup.rotation.y += 0.01;
+  fireworkParticles.forEach(p=>{
+    p.position.add(p.velocity);
+    p.velocity.y -= 0.01;
+    if(p.position.y<0){ p.position.y=0; p.velocity.y*=-0.6; }
+  });
+  renderer.render(scene,camera);
+}
+animate();
+
+// === DOM Elements ===
+const overlayText = document.getElementById('overlayText');
+const finalMessage = document.getElementById('finalMessage');
+
+// === Step-by-Step Interactive Flow ===
+let step = 0;
+function nextStep(){
+  step++;
+  switch(step){
+    case 1:
+      // Show Birthday Wish
+      overlayText.style.opacity = 1;
+      break;
+    case 2:
+      // Hide wish, cake visible
+      overlayText.style.opacity = 0;
+      // Candles already present, nothing to do
+      break;
+    case 3:
+      // Stars appear
+      createStars();
+      break;
+    case 4:
+      // Fireworks
+      createFirework();
+      break;
+    case 5:
+      // Cake cut (interactive)
+      cutCake();
+      break;
+    case 6:
+      // Final message
+      finalMessage.innerHTML = `
+YOU GET LOST IN BOOKS, YOUR WORLD SO BRIGHT 📚✨<br>
+A RARE LITTLE STAR, GLOWING IN MY NIGHT 🌟💖<br>
+CARELESS YOU WANDER, BUT I’M ALWAYS THERE 🐾💞<br>
+TO HOLD YOUR HAND, TO SHOW I CARE 💌💫<br><br>
+SO BLOW YOUR CANDLES, MY PRECIOUS DELIGHT 🎂🎉<br>
+HAPPY BIRTHDAY, MY LIZARD 🦎💝—MY HEART’S OWN LIGHT! 💖<br><br>
+I LOVE YOU LIZARD, CHHIPKALI, MY LOVE 💖🎉
+      `;
+      finalMessage.style.opacity = 1;
+      break;
+  }
+}
+
+// Click anywhere to proceed to next step
+window.addEventListener('click', nextStep);
+
+// Start first step automatically
+nextStep();
+</script>
+</body>
+</html>
